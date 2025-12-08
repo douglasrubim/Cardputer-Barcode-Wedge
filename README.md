@@ -145,6 +145,13 @@ Sent!
 
 ---
 
+## 👤 Author
+
+**Douglas Rubim**  
+GitHub: [@douglasrubims](https://github.com/douglasrubims)
+
+---
+
 ## 📄 License
 
 MIT License. See [LICENSE](LICENSE) for details.

@@ -1,3 +1,10 @@
+/*
+ * Cardputer Barcode Wedge
+ * 
+ * Author: Douglas Rubim
+ * GitHub: https://github.com/douglasrubims
+ */
+
 #include "M5Cardputer.h"
 #include "USB.h"
 #include "USBHIDKeyboard.h"
@@ -10,25 +17,87 @@ String currentCode = defaultCode;
 uint32_t lastEnterMs = 0;
 const uint32_t ENTER_DEBOUNCE_MS = 250;
 
+String toastMessage = "";
+uint16_t toastColor = 0x07E0;
+uint32_t toastStartMs = 0;
+const uint32_t TOAST_DURATION_MS = 1500;
+
 void beepOK() { M5Cardputer.Speaker.tone(1000, 60); }
 
 void drawFitCenter(const String& text, int y, int maxSize, int minSize, uint16_t color, int padding = 8) {
   int cx = M5Cardputer.Display.width() / 2;
   int avail = M5Cardputer.Display.width() - padding * 2;
   int size = maxSize;
+  
   while (size >= minSize) {
     M5Cardputer.Display.setTextSize(size);
     int w = M5Cardputer.Display.textWidth(text);
     if (w <= avail) break;
     size--;
   }
-  if (size < minSize) size = minSize;
-  M5Cardputer.Display.setTextDatum(top_center);
-  M5Cardputer.Display.setTextColor(color);
-  M5Cardputer.Display.drawString(text, cx, y);
+  
+  if (size < minSize) {
+    size = minSize;
+    M5Cardputer.Display.setTextSize(size);
+    
+    int charWidth = M5Cardputer.Display.textWidth("0");
+    int charsPerLine = avail / charWidth;
+    if (charsPerLine < 1) charsPerLine = 1;
+    
+    int lineHeight = 8 * size;
+    int totalLines = (text.length() + charsPerLine - 1) / charsPerLine;
+    int centerLineIndex = totalLines / 2;
+    int startY = y - (centerLineIndex * lineHeight);
+    
+    M5Cardputer.Display.setTextDatum(top_center);
+    M5Cardputer.Display.setTextColor(color);
+    
+    for (int i = 0; i < totalLines; i++) {
+      int startIdx = i * charsPerLine;
+      int endIdx = (startIdx + charsPerLine < text.length()) ? startIdx + charsPerLine : text.length();
+      String line = text.substring(startIdx, endIdx);
+      int lineY = startY + (i * lineHeight);
+      M5Cardputer.Display.drawString(line, cx, lineY);
+    }
+  } else {
+    M5Cardputer.Display.setTextDatum(top_center);
+    M5Cardputer.Display.setTextColor(color);
+    M5Cardputer.Display.drawString(text, cx, y);
+  }
 }
 
-void drawUI(const String& hint = "", uint16_t hintColor = 0x07E0) {
+void showToast(const String& message, uint16_t color) {
+  toastMessage = message;
+  toastColor = color;
+  toastStartMs = millis();
+}
+
+void drawToast() {
+  if (toastMessage.isEmpty()) return;
+  
+  const int cx = M5Cardputer.Display.width() / 2;
+  const int toastY = 60;
+  const int padding = 12;
+  const int lineHeight = 20;
+  
+  M5Cardputer.Display.setTextSize(2);
+  int textWidth = M5Cardputer.Display.textWidth(toastMessage);
+  int boxWidth = textWidth + padding * 2;
+  int boxHeight = lineHeight + padding * 2;
+  int boxX = cx - boxWidth / 2;
+  int boxY = toastY - padding;
+  int textCenterY = boxY + boxHeight / 2;
+  
+  M5Cardputer.Display.fillRect(boxX, boxY, boxWidth, boxHeight, 0x0000);
+  M5Cardputer.Display.drawRect(boxX, boxY, boxWidth, boxHeight, toastColor);
+  
+  M5Cardputer.Display.setTextDatum(middle_center);
+  M5Cardputer.Display.setTextColor(toastColor);
+  M5Cardputer.Display.drawString(toastMessage, cx, textCenterY);
+  M5Cardputer.Display.setTextDatum(top_center);
+}
+
+void drawUI() {
   M5Cardputer.Display.clear();
   const int cx = M5Cardputer.Display.width() / 2;
   const int bottom = M5Cardputer.Display.height();
@@ -42,16 +111,14 @@ void drawUI(const String& hint = "", uint16_t hintColor = 0x07E0) {
   M5Cardputer.Display.drawString("Value", cx, 28);
   int valueY = 46;
   drawFitCenter(currentCode.length() ? currentCode : "(empty)", valueY, 4, 1, 0xFFE0, 8);
-  if (!hint.isEmpty()) {
-    M5Cardputer.Display.setTextDatum(top_center);
-    M5Cardputer.Display.setTextColor(hintColor);
-    M5Cardputer.Display.setTextSize(2);
-    M5Cardputer.Display.drawString(hint, cx, valueY + 40);
-  }
   M5Cardputer.Display.setTextSize(1);
   M5Cardputer.Display.setTextColor(0xC67F);
-  M5Cardputer.Display.drawString("Type 0-9  |  Enter=send", cx, bottom - 26);
-  M5Cardputer.Display.drawString("Backspace=del  |  Hold Backspace=clear", cx, bottom - 14);
+  M5Cardputer.Display.drawString("Type 0-9  |  Enter=send", cx, bottom - 38);
+  M5Cardputer.Display.drawString("Backspace=del  |  Hold Backspace=clear", cx, bottom - 26);
+  M5Cardputer.Display.setTextColor(0x4208);
+  M5Cardputer.Display.drawString("github.com/douglasrubims", cx, bottom - 14);
+  
+  drawToast();
 }
 
 inline char hidDigit(uint8_t hid, bool numpad) {
@@ -70,7 +137,8 @@ void sendCode(const String &code) {
   if (code.isEmpty()) return;
   Keyboard.print(code);
   beepOK();
-  drawUI("Sent!", 0x07E0);
+  showToast("Sent", 0x07E0);
+  drawUI();
 }
 
 bool backspaceDown = false;
@@ -134,7 +202,16 @@ void loop() {
     if (held >= BACKSPACE_CLEAR_MS) {
       currentCode = "";
       backspaceCleared = true;
-      drawUI("Cleared", 0xF800);
+      showToast("Cleared", 0xF800);
+      drawUI();
+    }
+  }
+  
+  if (!toastMessage.isEmpty()) {
+    uint32_t elapsed = millis() - toastStartMs;
+    if (elapsed >= TOAST_DURATION_MS) {
+      toastMessage = "";
+      drawUI();
     }
   }
   if (Serial.available()) {
@@ -142,4 +219,3 @@ void loop() {
     if (c == 's' || c == 'S') sendCode(currentCode);
   }
 }
-
