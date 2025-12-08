@@ -20,6 +20,11 @@ It turns your Cardputer into a **USB HID keyboard** that "types" barcode numbers
   - ✅ *Sent* (in green) appears as an overlay after sending
   - ❌ *Cleared* (in red) appears as an overlay after clearing
   - Toasts automatically disappear after 1.5 seconds
+- **SD Card persistence** (optional):
+  - Automatically saves the last used code to SD card (`/wedge.txt`)
+  - Loads the saved code on startup if SD card is available
+  - Smart debounce system prevents performance issues during typing
+  - Works seamlessly even without SD card (falls back to default code)
 - **Audio feedback**: short beep on send.
 
 ---
@@ -143,13 +148,43 @@ Value
   const uint32_t TOAST_DURATION_MS = 1500; // milliseconds
   ```
 
+- Adjust the **SD save debounce delay** (time to wait after last change before saving):
+  ```cpp
+  const uint32_t SAVE_DEBOUNCE_MS = 500; // milliseconds
+  ```
+
+- Change the **SD card filename**:
+  ```cpp
+  const char* CODE_FILE = "/wedge.txt";
+  ```
+
+---
+
+## 💾 SD Card Support
+
+The application automatically detects and uses an SD card if available:
+
+- **Automatic detection**: On startup, the app checks for an SD card
+- **Auto-save**: The current code is automatically saved to `/wedge.txt`:
+  - Immediately when sending a code (Enter)
+  - Immediately when clearing (Hold Backspace)
+  - After 500ms of inactivity when typing (debounced to prevent lag)
+- **Auto-load**: On startup, if an SD card is present and contains a saved code, it will be loaded automatically
+- **Graceful fallback**: If no SD card is present, the app works normally with the default code
+
+**Note**: SD card support is optional. The app works perfectly without an SD card.
+
 ---
 
 ## 🛠️ Future Ideas
 
-* Support for symbols like `-` and `.`
-* Bluetooth HID mode (wireless barcode wedge)
-* Save/load last value to NVS (persistent storage)
+* **Bluetooth HID mode**: Wireless barcode wedge without USB cable
+* **Code history**: Save and navigate through recently sent codes, with ability to resend from history
+* **Pre-programmed codes (macros)**: Save favorite codes to SD card, assign keyboard shortcuts to send saved codes, menu to manage saved codes
+* **Repeat mode**: Send the same code multiple times in sequence, configurable repeat count, useful for system testing
+* **Code validation**: Verify EAN/UPC checksums, validate format before sending, visual feedback for valid/invalid codes
+* **Enhanced visual feedback**: SD card connection indicator, save operation indicator, progress bars for long operations
+* **WiFi webhook support**: Connect Cardputer to WiFi, receive HTTP POST requests with codes to send, remote control via web interface or API
 
 ---
 

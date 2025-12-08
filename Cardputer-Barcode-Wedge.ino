@@ -8,14 +8,23 @@
 #include "M5Cardputer.h"
 #include "USB.h"
 #include "USBHIDKeyboard.h"
+#include "FS.h"
+#include "SD.h"
+#include "SPI.h"
 
 USBHIDKeyboard Keyboard;
 
 const String defaultCode = "827212654851";
 String currentCode = defaultCode;
+bool sdAvailable = false;
+const char* CODE_FILE = "/wedge.txt";
 
 uint32_t lastEnterMs = 0;
 const uint32_t ENTER_DEBOUNCE_MS = 250;
+
+bool codeNeedsSave = false;
+uint32_t lastCodeChangeMs = 0;
+const uint32_t SAVE_DEBOUNCE_MS = 500;
 
 String toastMessage = "";
 uint16_t toastColor = 0x07E0;
@@ -23,6 +32,53 @@ uint32_t toastStartMs = 0;
 const uint32_t TOAST_DURATION_MS = 1500;
 
 void beepOK() { M5Cardputer.Speaker.tone(1000, 60); }
+
+bool initSD() {
+  if (!SD.begin()) {
+    return false;
+  }
+  uint8_t cardType = SD.cardType();
+  if (cardType == CARD_NONE) {
+    return false;
+  }
+  return true;
+}
+
+String loadCodeFromSD() {
+  if (!sdAvailable) return "";
+  
+  File file = SD.open(CODE_FILE, FILE_READ);
+  if (!file) {
+    return "";
+  }
+  
+  String code = "";
+  while (file.available()) {
+    char c = file.read();
+    if (c == '\n' || c == '\r') break;
+    code += c;
+  }
+  file.close();
+  
+  return code;
+}
+
+void saveCodeToSD(const String& code) {
+  if (!sdAvailable) return;
+  
+  File file = SD.open(CODE_FILE, FILE_WRITE);
+  if (!file) {
+    return;
+  }
+  
+  file.print(code);
+  file.close();
+}
+
+void scheduleSave() {
+  codeNeedsSave = true;
+  lastCodeChangeMs = millis();
+}
 
 void drawFitCenter(const String& text, int y, int maxSize, int minSize, uint16_t color, int padding = 8) {
   int cx = M5Cardputer.Display.width() / 2;
@@ -137,6 +193,7 @@ void sendCode(const String &code) {
   if (code.isEmpty()) return;
   Keyboard.print(code);
   beepOK();
+  saveCodeToSD(code);
   showToast("Sent", 0x07E0);
   drawUI();
 }
@@ -155,6 +212,15 @@ void setup() {
   Keyboard.begin();
   USB.begin();
   Serial.begin(115200);
+  
+  sdAvailable = initSD();
+
+  if (sdAvailable) {
+    String savedCode = loadCodeFromSD();
+
+    if (savedCode.length() > 0) currentCode = savedCode;
+  }
+  
   drawUI();
 }
 
@@ -179,6 +245,7 @@ void loop() {
         backspaceCleared = false;
         backspaceDownMs = millis();
         if (currentCode.length()) currentCode.remove(currentCode.length() - 1);
+        scheduleSave();
         drawUI();
       }
       if (pressedEnter) {
@@ -188,6 +255,7 @@ void loop() {
           sendCode(currentCode);
         }
       } else if (appendedDigit) {
+        scheduleSave();
         drawUI();
       }
     } else {
@@ -199,11 +267,23 @@ void loop() {
   }
   if (backspaceDown && !backspaceCleared) {
     uint32_t held = millis() - backspaceDownMs;
+
     if (held >= BACKSPACE_CLEAR_MS) {
       currentCode = "";
       backspaceCleared = true;
+      saveCodeToSD(currentCode);
+      codeNeedsSave = false;
       showToast("Cleared", 0xF800);
       drawUI();
+    }
+  }
+  
+  if (codeNeedsSave) {
+    uint32_t elapsed = millis() - lastCodeChangeMs;
+
+    if (elapsed >= SAVE_DEBOUNCE_MS) {
+      saveCodeToSD(currentCode);
+      codeNeedsSave = false;
     }
   }
   
