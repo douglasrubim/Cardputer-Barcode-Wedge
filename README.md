@@ -12,10 +12,14 @@ It turns your Cardputer into a **USB HID keyboard** that "types" barcode numbers
 - **Enter**: sends the current value as keyboard input.
 - **Backspace**: deletes the last digit.
 - **Hold Backspace** (0.7s): clears the entire value.
-- **Adaptive display**: font size shrinks automatically for longer numbers.
-- **Feedback messages**:  
-  - ✅ *Sent!* (in green) after sending  
-  - ❌ *Cleared* (in red) after clearing
+- **Adaptive display**: 
+  - Font size shrinks automatically for longer numbers
+  - Automatically wraps to multiple lines when needed
+  - Text remains centered vertically even when wrapped
+- **Toast notifications**: 
+  - ✅ *Sent* (in green) appears as an overlay after sending
+  - ❌ *Cleared* (in red) appears as an overlay after clearing
+  - Toasts automatically disappear after 1.5 seconds
 - **Audio feedback**: short beep on send.
 
 ---
@@ -115,10 +119,10 @@ Available makefile targets:
 USB Barcode Wedge
 Value
 827212654851
-Sent!
+[Sent]  ← Toast notification overlay
 ```
 
-*(Display adapts font size depending on the number length.)*
+*(Display adapts font size and wraps to multiple lines when needed. Toast notifications appear as overlays and disappear automatically.)*
 
 ---
 
@@ -129,10 +133,14 @@ Sent!
   const String defaultCode = "827212654851";
   ```
 
-* Adjust the **long-press clear time**:
-
+- Adjust the **long-press clear time**:
   ```cpp
   const uint32_t BACKSPACE_CLEAR_MS = 700; // milliseconds
+  ```
+
+- Adjust the **toast notification duration**:
+  ```cpp
+  const uint32_t TOAST_DURATION_MS = 1500; // milliseconds
   ```
 
 ---
