@@ -2,7 +2,7 @@
  * Cardputer Barcode Wedge
  * 
  * Author: Douglas Rubim
- * GitHub: https://github.com/douglasrubims
+ * GitHub: https://github.com/douglasrubim
  */
 
 #include "M5Cardputer.h"
@@ -172,7 +172,7 @@ void drawUI() {
   M5Cardputer.Display.drawString("Type 0-9  |  Enter=send", cx, bottom - 38);
   M5Cardputer.Display.drawString("Backspace=del  |  Hold Backspace=clear", cx, bottom - 26);
   M5Cardputer.Display.setTextColor(0x4208);
-  M5Cardputer.Display.drawString("github.com/douglasrubims", cx, bottom - 14);
+  M5Cardputer.Display.drawString("github.com/douglasrubim", cx, bottom - 14);
   
   drawToast();
 }

@@ -191,7 +191,7 @@ The application automatically detects and uses an SD card if available:
 ## 👤 Author
 
 **Douglas Rubim**  
-GitHub: [@douglasrubims](https://github.com/douglasrubims)
+GitHub: [@douglasrubim](https://github.com/douglasrubim)
 
 ---
 
